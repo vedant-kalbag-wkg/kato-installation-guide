@@ -1,7 +1,7 @@
 %=====================================================================
 %  We Know Group | Kato Kiosk Guide  (AM + IT)
-%  Command Centre setup, silent app install, kiosk lockdown,
-%  and (Appendix A) the whole install by hand, step by step.
+%  Command Centre setup, silent app install, kiosk telemetry, kiosk
+%  lockdown, and (Appendix A) the whole install by hand, step by step.
 %  Shared styling lives in wkg-preamble.tex.
 %=====================================================================
 \documentclass[a4paper,10pt]{article}
@@ -42,8 +42,8 @@ Centre, clear the prep checks, and send IT the kiosk's link.\\
 \rowcolor{weknowgreyL}
 \S\ref{sec:part2} & IT &
 Part 2: copy the Kiosk ID and generate the API key, then one N-central
-setup script builds the machine, installs the Kato app and locks it into
-kiosk mode. Or do it by hand.\\
+setup script builds the machine, installs the Kato app and kiosk
+telemetry, and locks it into kiosk mode. Or do it by hand.\\
 \S\ref{sec:checklist} & Both &
 Final checklist, run before leaving site.\\
 \rowcolor{weknowgreyL}
@@ -52,7 +52,8 @@ When things go wrong: common faults, the setup script's messages, the
 identity file checks, and finding the printer's COM port.\\
 Appendix~\ref{sec:manualapp} & IT &
 The whole install by hand, step by step: FreedomPay FCC, PAL flashing, the
-Kato app and the shell lock. The setup script does all of it.\\
+Kato app, the shell lock and kiosk telemetry. The setup script does all of
+it.\\
 \rowcolor{weknowgreyL}
 Appendix~\ref{sec:quickref} & Both &
 One-page quick reference for someone who has done this before.\\
@@ -224,6 +225,11 @@ Setup script log &
 \wpath{C:\textbackslash installation.log}\\
 Step 1's PAL record &
 \wpath{HKEY\_LOCAL\_MACHINE\textbackslash SOFTWARE\textbackslash WeKnow\textbackslash Kiosk}, value \wpath{PalPackage}\\
+\rowcolor{weknowgreyL}
+Kiosk telemetry (Alloy) &
+\wpath{C:\textbackslash Program Files\textbackslash GrafanaLabs\textbackslash Alloy}
+(program, \wpath{config.alloy}); its copy of the Kiosk ID and API key in
+\wpath{C:\textbackslash ProgramData\textbackslash GrafanaLabs\textbackslash Alloy\textbackslash secrets}\\
 \end{tabularx}
 \end{center}
 
@@ -506,13 +512,14 @@ stopped on.
 \color{white}\textbf{What it does}\\
 A: Setup script from N-central (\S\ref{sec:ncentral}) &
 One paste into the N-central remote connection. It builds the machine
-(Appendices~\ref{sec:fcc} and~\ref{sec:pal}), installs the Kato app, locks the machine into
-kiosk mode and restarts it into Kato, checking each result as it goes.\\
+(Appendices~\ref{sec:fcc} and~\ref{sec:pal}), installs the Kato app and kiosk telemetry, locks the
+machine into kiosk mode and restarts it into Kato, checking each result as
+it goes.\\
 \rowcolor{weknowgreyL}
 B: By hand (\S\ref{sec:manual}) &
 Appendix~\ref{sec:manualapp}: FreedomPay and PAL flashing, then the
 silent install signed in as \wpath{SelfBooker}, then the shell lock with
-\wpath{SLUtility}.\\
+\wpath{SLUtility}, then kiosk telemetry.\\
 \end{tabularx}
 \end{center}
 
@@ -565,8 +572,10 @@ you lose it before the install is done, generate a new one.
 \subsection{Option A: Setup script from N-central}\label{sec:ncentral}
 
 The setup script, \wpath{setup\_kiosk.ps1}, runs in the N-central remote
-connection's PowerShell, as the machine's system account. It holds three
-steps and runs them in order, stopping at the first one that fails.
+connection's PowerShell, as the machine's system account. It holds four
+steps and runs them in the order 1, 2, 4, 3, stopping at the first one
+that fails. Step~4, kiosk telemetry, runs before step~3 because step~3
+restarts the machine.
 
 \begin{enumerate}
   \item Open the N-central remote connection to the machine. In the
@@ -595,7 +604,7 @@ steps and runs them in order, stopping at the first one that fails.
         \textbf{Enter twice}. It does not start until you do.
   \item Watch the output. Each step ends with \texttt{=== SUCCESS ===} and
         a summary, and the run ends with
-        \texttt{=== ALL 3 STEPS PASSED ===}. The machine then restarts and
+        \texttt{=== ALL 4 STEPS PASSED ===}. The machine then restarts and
         comes up in the Kato app as \wpath{SelfBooker}, with no desktop.
         Blank screen for over 2 minutes? See \S\ref{sec:blank}.
   \item When the run has passed, close Notepad \textbf{without saving}.
@@ -627,6 +636,14 @@ then checks the version and \wpath{kiosk-identity.json}. If
 it runs. &
 The download and install, if the latest version is installed with the
 same IDs.\\
+4 Telemetry &
+Installs Grafana Alloy, which sends the kiosk's health to Command Centre
+(Appendix~\ref{sec:telemetry}). Checks the download against its pinned
+checksum. Takes the Kiosk ID and API key from \wpath{kiosk-identity.json},
+and the telemetry link from its API address. Then restarts Alloy and
+waits until it is ready. &
+The Alloy install, if this version is installed. The rest is set again.\\
+\rowcolor{weknowgreyL}
 3 Shell Lock &
 What \wpath{SLUtility} does by hand: turns on the Windows Shell Launcher
 feature if it is off, makes \wpath{Kiosk.exe} the shell for
@@ -663,6 +680,14 @@ safe and quick: steps already done are skipped, so a
 rerun on a finished kiosk changes nothing.
 \end{wkinfo}
 
+\begin{wkinfo}[The telemetry link]
+Step~4 sends to \wpath{telemetry.weknow.technology} when the API address
+is \wpath{api.weknow.technology}, and to
+\wpath{telemetry-dev.weknow.technology} for \wpath{dev.weknow.technology}.
+Set \wpath{\$TelemetryUrl} at the top only if the WKG Technology team
+gives you a different link.
+\end{wkinfo}
+
 \begin{wkinfo}[The script does not set the printer]
 The app installs with the default port, \wpath{COM8}. Step 2's summary
 shows the port it ended up with on the \texttt{App} line. If the printer
@@ -688,6 +713,10 @@ exists.
 \wpath{\$KioskId}, \wpath{\$ApiKey} & Step 2: the Kato app (Appendix~\ref{sec:app}).\\
 \href{https://raw.githubusercontent.com/vedant-kalbag-wkg/kato-installation-guide/main/scripts/v2/3-Shell-Lock.txt}{\wpath{3-Shell-Lock.txt}} &
 none & Step 3: the shell lock and restart (Appendix~\ref{sec:lockdown}).\\
+\rowcolor{weknowgreyL}
+\href{https://raw.githubusercontent.com/vedant-kalbag-wkg/kato-installation-guide/main/scripts/v2/4-Telemetry.txt}{\wpath{4-Telemetry.txt}} &
+none & Step 4: kiosk telemetry (Appendix~\ref{sec:telemetry}). Any time
+after step~2, also on a kiosk that is already locked down.\\
 \end{tabularx}
 \end{center}
 
@@ -705,7 +734,7 @@ with the values passed in:
         command-line parameters:\\
         \wpath{-Region UK -KioskId <id> -ApiKey <key>}
   \item Read the \textbf{Output} pane for
-        \texttt{=== ALL 3 STEPS PASSED ===}, or
+        \texttt{=== ALL 4 STEPS PASSED ===}, or
         \wpath{C:\textbackslash installation.log} after the restart.
 \end{enumerate}
 N-central keeps a task's command-line parameters, so this stores the API
@@ -725,6 +754,8 @@ does, one part at a time:
   \item The Kato app, signed in as \wpath{SelfBooker} (\S\ref{sec:app}).
   \item The shell lock, signed in as \wpath{WKGAdmin}
         (\S\ref{sec:lockdown}).
+  \item Kiosk telemetry, from the N-central shell
+        (\S\ref{sec:telemetry}).
 \end{enumerate}
 
 %=====================================================================
@@ -747,7 +778,7 @@ model.\\
 kiosk no longer \emph{In Stock}.\\
 \rowcolor{weknowgreyL}
 \emptybox & AM & Kiosk link sent to IT.\\
-\emptybox & IT & Setup script ended in \texttt{ALL 3 STEPS PASSED}, and
+\emptybox & IT & Setup script ended in \texttt{ALL 4 STEPS PASSED}, and
 step~1's \texttt{Log} line is not \texttt{INCOMPLETE}. By hand: the build
 checks (\S\ref{sec:fccverify}) all passed.\\
 \rowcolor{weknowgreyL}
@@ -816,6 +847,10 @@ automatically.\\
 The test payment fails &
 Examine the Store ID and TID first, then the card terminal
 (\S\ref{sec:fcctrouble}).\\
+\rowcolor{weknowgreyL}
+Command Centre shows no health data for the kiosk &
+Do the telemetry checks (\S\ref{sec:telemetry}). If step~4 did not run,
+paste \wpath{4-Telemetry.txt}.\\
 \end{tabularx}
 \end{center}
 
@@ -882,13 +917,17 @@ installs Kato again.\\
 \texttt{Kato closed within 30s of starting} &
 Examine the identity file (\S\ref{sec:identity}).\\
 \texttt{Shell Launcher was just turned on and needs a restart} &
-Restart the machine. Then paste again. The script does not do steps~1
-and~2 again.\\
+Restart the machine. Then paste again. The script does not install FCC,
+Kato or Alloy again.\\
 \rowcolor{weknowgreyL}
 Step~1 shows \texttt{FCC log has no Lane Open ...}, and the summary shows
 \texttt{checks INCOMPLETE} &
 The card terminal did not confirm the build. Do \S\ref{sec:fcctrouble}
 before you leave the site.\\
+Step~4 shows \texttt{No telemetry link is known ...}, \texttt{The
+download's SHA-256 is ...} or \texttt{Alloy was not ready ...} &
+See \S\ref{sec:telemetry}. A wrong SHA-256 means a damaged or changed
+download: paste again.\\
 \end{tabularx}
 \end{center}
 
@@ -999,6 +1038,9 @@ $t = (Get-Content $f -Raw) -replace '://dev\.weknow\.technology', '://api.weknow
 [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding $false))
 $j = Get-Content $f -Raw | ConvertFrom-Json; $j.apiKey = 'kcs_****'; $j | Format-List
 \end{lstlisting}
+
+\noindent If step~4 already ran, paste it again (\wpath{4-Telemetry.txt}).
+Its telemetry link follows the API address.
 
 \noindent The copy also has the API key. When Kato connects, remove the copy:
 
@@ -1214,6 +1256,7 @@ to check what the script did.
 \S\ref{sec:app} Kato app & \wpath{SelfBooker} & 2\\
 \rowcolor{weknowgreyL}
 \S\ref{sec:lockdown} Shell lock & \wpath{WKGAdmin} & 3\\
+\S\ref{sec:telemetry} Kiosk telemetry & N-central shell (system) & 4\\
 \end{tabularx}
 \end{center}
 
@@ -1484,6 +1527,78 @@ no visible desktop, taskbar or file explorer. Blank screen for over
 2 minutes? See \S\ref{sec:blank}.
 \end{wkinfo}
 
+\subsection{Kiosk telemetry (Grafana Alloy)}\label{sec:telemetry}
+
+Grafana Alloy runs on the kiosk as a Windows service. It sends the
+kiosk's host metrics (CPU, memory, disks, network, the print spooler) and
+its Warning, Error and Critical Windows Event Log entries to the Kato
+monitoring stack. Command Centre's kiosk card shows them. Alloy signs in
+with the kiosk's own Kiosk ID and API key, which it copies from
+\wpath{kiosk-identity.json}. Step~4 of the setup script installs it. There
+is no installer to click through: by hand, you run step~4 on its own.
+
+\begin{enumerate}
+  \item Do the Kato app first (\S\ref{sec:app}). Alloy needs its identity
+        file. Do this part before or after the shell lock
+        (\S\ref{sec:lockdown}).
+  \item Open the N-central System Shell in PowerShell mode
+        (\S\ref{sec:ncentral}). It runs as the system account, which
+        this part needs.
+  \item Open the script with the button below. Copy all of it, paste it
+        into the shell and press \textbf{Enter twice}. There are no values
+        to set.
+        \begin{center}
+        \href{https://raw.githubusercontent.com/vedant-kalbag-wkg/kato-installation-guide/main/scripts/v2/4-Telemetry.txt}{%
+          \colorbox{weknowazure}{\color{white}\bfseries\strut\quad Open 4-Telemetry.txt\quad}}
+        \end{center}
+  \item Wait for \texttt{=== SUCCESS ===}. The \texttt{Endpoint} line of
+        the summary shows the telemetry link. Pasting it again is safe.
+\end{enumerate}
+
+\noindent The telemetry link follows \wpath{apiBaseUrl} in the identity
+file:
+
+\begin{itemize}
+  \item \wpath{api.weknow.technology} sends to
+        \wpath{telemetry.weknow.technology}.
+  \item \wpath{dev.weknow.technology} sends to
+        \wpath{telemetry-dev.weknow.technology}.
+\end{itemize}
+
+\noindent For any other address the step stops with \texttt{No telemetry
+link is known}. Set \wpath{\$TelemetryUrl} at the top only if the WKG
+Technology team gives you a link.
+
+\begin{wkwarn}[It needs these HTTPS connections]
+Outbound HTTPS from the kiosk to the telemetry host, and, for the install,
+to \wpath{github.com} and \wpath{objects.githubusercontent.com}. If GitHub
+is blocked, set \wpath{\$AlloyInstallerUrl} at the top to a copy of the
+same Alloy installer zip, e.g.\ on the kiosk feed. The step checks it
+against the same checksum and stops if it is different.
+\end{wkwarn}
+
+\paragraph{Check it.} In the N-central shell:
+
+\begin{lstlisting}
+Get-Service Alloy
+(Invoke-WebRequest http://localhost:12345/-/ready -UseBasicParsing).StatusCode
+Test-Path C:\ProgramData\GrafanaLabs\Alloy\secrets\api-key
+(Get-ScheduledTaskInfo KatoTelemetryIdentitySync).LastTaskResult
+Get-EventLog Application -Source KatoTelemetry -Newest 5 -EA SilentlyContinue
+\end{lstlisting}
+
+\noindent A healthy kiosk shows \texttt{Running}, \texttt{200},
+\texttt{True}, \texttt{0}, and no \wpath{KatoTelemetry} errors. In a
+browser on the kiosk, the Alloy UI at \wpath{http://localhost:12345}
+shows every component as healthy, and the API key only as
+\texttt{(secret)}.
+
+\begin{wkinfo}[A new API key]
+When the kiosk gets a new API key (step~2 again, or the identity file
+corrected), Alloy picks it up within 5 minutes. You do not run step~4
+again. Until then, Kato refuses the kiosk's telemetry.
+\end{wkinfo}
+
 
 %=====================================================================
 % APPENDIX B -- ONE-PAGE QUICK REFERENCE
@@ -1535,7 +1650,7 @@ the full detail is in the sections above.
         set \wpath{\$Region}, \wpath{\$KioskId}, \wpath{\$ApiKey}.
   \item \emptybox\ Copy it all; paste it into the shell; press
         \textbf{Enter twice}. Keep Notepad open.
-  \item \emptybox\ Wait for \texttt{ALL 3 STEPS PASSED}. Step~1's
+  \item \emptybox\ Wait for \texttt{ALL 4 STEPS PASSED}. Step~1's
         \texttt{Log} line must not say \texttt{INCOMPLETE}.
   \item \emptybox\ Close Notepad \textbf{without saving}.
   \item \emptybox\ It restarts into Kato. Missed the output? It is in
@@ -1617,6 +1732,8 @@ List with \wpath{mode}, then \wpath{DIR > COM3} from Command Prompt. Fix it in \
 \rowcolor{weknowgreyL}
 Restart Kato &
 \textbf{Ctrl+Shift+R+L} on the kiosk. Kato gets its configuration again.\\
+Kiosk telemetry &
+Step~4, \wpath{4-Telemetry.txt}. Alloy UI \wpath{http://localhost:12345} on the kiosk; secrets in \wpath{C:\textbackslash ProgramData\textbackslash GrafanaLabs\textbackslash Alloy\textbackslash secrets} (\S\ref{sec:telemetry}).\\
 \end{tabularx}
 \end{center}
 
