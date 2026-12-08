@@ -101,126 +101,128 @@ function Set-RestrictedAcl($path) {
   }
 }
 
-# writes one of the files below as in its source: LF line endings, a final newline, UTF-8 without a BOM
+# writes one of the files below: LF line endings, a final newline, UTF-8 without a BOM, as the sources
 function Write-TextFile($path, $text) {
   [IO.File]::WriteAllText($path, ($text -replace "`r`n", "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
 }
 
-# The two files the step installs, as in wkg-electron-app scripts/kiosk-telemetry/ (PR #90): keep them
-# identical to config.alloy and sync-identity.ps1 there, and change them there first.
+# The two files the step installs: config.alloy and sync-identity.ps1 from wkg-electron-app
+# scripts/kiosk-telemetry/ (PR #90), with each tab written as 4 spaces and each section sign as
+# "section", so that a paste cannot mangle them. Change them there first, then copy them here
+# with the same two substitutions and nothing else.
 $ConfigAlloy = @'
 // Kiosk host telemetry -> kato (OTLP/HTTP).
 //
 // Installed by install.ps1 into C:\Program Files\GrafanaLabs\Alloy\config.alloy.
-// Contract with kato: docs/kiosk-telemetry-ingestion.md §9 (kato repo). Metric names,
-// collectors and the service allowlist must match the relay allowlist (§5.2); anything
+// Contract with kato: docs/kiosk-telemetry-ingestion.md section9 (kato repo). Metric names,
+// collectors and the service allowlist must match the relay allowlist (section5.2); anything
 // else is dropped server-side. Requires --stability.level=public-preview
 // (otelcol.storage.file), which install.ps1 sets in the service arguments.
 
 // ---------------------------------------------------------------------------
-// Credentials (§9.4). sync-identity.ps1 (SYSTEM scheduled task) copies kioskId and
+// Credentials (section9.4). sync-identity.ps1 (SYSTEM scheduled task) copies kioskId and
 // apiKey from the POS app's kiosk-identity.json into these SYSTEM-only files. The key
 // is never parsed inside Alloy, so it stays a secret end to end. local.file picks up
 // a rotated key without an Alloy restart.
 // ---------------------------------------------------------------------------
 
 local.file "client_id" {
-	filename = "C:\\ProgramData\\GrafanaLabs\\Alloy\\secrets\\client-id"
+    filename = "C:\\ProgramData\\GrafanaLabs\\Alloy\\secrets\\client-id"
 }
 
 local.file "api_key" {
-	filename  = "C:\\ProgramData\\GrafanaLabs\\Alloy\\secrets\\api-key"
-	is_secret = true
+    filename  = "C:\\ProgramData\\GrafanaLabs\\Alloy\\secrets\\api-key"
+    is_secret = true
 }
 
 otelcol.auth.headers "kato" {
-	header {
-		key   = "X-Client-Id"
-		value = local.file.client_id.content
-	}
+    header {
+        key   = "X-Client-Id"
+        value = local.file.client_id.content
+    }
 
-	header {
-		key   = "X-Api-Key"
-		value = local.file.api_key.content // stays a secret end to end
-	}
+    header {
+        key   = "X-Api-Key"
+        value = local.file.api_key.content // stays a secret end to end
+    }
 }
 
 // ---------------------------------------------------------------------------
-// On-device buffering (§9.3): one persistent store, one queue per exporter.
+// On-device buffering (section9.3): one persistent store, one queue per exporter.
 // ---------------------------------------------------------------------------
 
 otelcol.storage.file "queue" {
-	directory = "C:\\ProgramData\\GrafanaLabs\\Alloy\\queue"
+    directory = "C:\\ProgramData\\GrafanaLabs\\Alloy\\queue"
 
-	compaction {
-		on_start   = true
-		on_rebound = true // bbolt files do not shrink otherwise
-	}
+    compaction {
+        on_start   = true
+        on_rebound = true // bbolt files do not shrink otherwise
+    }
 }
 
 // ---------------------------------------------------------------------------
-// Metrics: windows + self -> one scrape (60 s) -> §5.2 allowlist -> OTLP.
+// Metrics: windows + self -> one scrape (60 s) -> section5.2 allowlist -> OTLP.
 // ---------------------------------------------------------------------------
 
 prometheus.exporter.windows "default" {
-	enabled_collectors = ["cpu", "cpu_info", "logical_disk", "memory", "net", "os", "system", "service"]
+    enabled_collectors = ["cpu", "cpu_info", "logical_disk", "memory", "net", "os", "system", "service"]
 
-	service {
-		include = "Spooler" // §9.1 allowlist; must match the relay and KioskCriticalServiceDown
-	}
+    service {
+        include = "Spooler" // section9.1 allowlist; must match the relay and KioskCriticalServiceDown
+    }
 }
 
 prometheus.exporter.self "default" { }
 
 prometheus.scrape "kiosk" {
-	targets         = array.concat(prometheus.exporter.windows.default.targets, prometheus.exporter.self.default.targets)
-	scrape_interval = "60s"
-	forward_to      = [prometheus.relabel.allowlist.receiver]
+    targets         = array.concat(prometheus.exporter.windows.default.targets, prometheus.exporter.self.default.targets)
+    scrape_interval = "60s"
+    forward_to      = [prometheus.relabel.allowlist.receiver]
 }
 
-// Send exactly the §5.2 allowlist (§9.1): prometheus.exporter.self alone exposes hundreds
+// Send exactly the section5.2 allowlist (section9.1): prometheus.exporter.self alone exposes hundreds
 // of internal series that the relay would drop anyway, and every byte counts on a weak
 // network. Prometheus names here (before OTLP translation). The relay allowlist stays the
 // authority; keep this list in step with it.
 prometheus.relabel "allowlist" {
-	rule {
-		source_labels = ["__name__"]
-		regex         = "(windows_(cpu_time|logical_disk_read_bytes|logical_disk_write_bytes|net_bytes_received|net_bytes_sent|net_packets_received_errors|net_packets_outbound_errors)|otelcol_exporter_send_failed_(metric_points|log_records))(_total)?|windows_(memory_available_bytes|memory_physical_total_bytes|logical_disk_free_bytes|logical_disk_size_bytes|os_info|cpu_info|system_boot_time_timestamp_seconds|service_state)|otelcol_exporter_queue_size"
-		action        = "keep"
-	}
+    rule {
+        source_labels = ["__name__"]
+        regex         = "(windows_(cpu_time|logical_disk_read_bytes|logical_disk_write_bytes|net_bytes_received|net_bytes_sent|net_packets_received_errors|net_packets_outbound_errors)|otelcol_exporter_send_failed_(metric_points|log_records))(_total)?|windows_(memory_available_bytes|memory_physical_total_bytes|logical_disk_free_bytes|logical_disk_size_bytes|os_info|cpu_info|system_boot_time_timestamp_seconds|service_state)|otelcol_exporter_queue_size"
+        action        = "keep"
+    }
 
-	forward_to = [otelcol.receiver.prometheus.default.receiver]
+    forward_to = [otelcol.receiver.prometheus.default.receiver]
 }
 
 otelcol.receiver.prometheus "default" {
-	output {
-		metrics = [otelcol.processor.batch.metrics.input]
-	}
+    output {
+        metrics = [otelcol.processor.batch.metrics.input]
+    }
 }
 
 otelcol.processor.batch "metrics" {
-	timeout = "60s" // windows + self scrapes (same 60 s interval) land in ONE batch per minute
+    timeout = "60s" // windows + self scrapes (same 60 s interval) land in ONE batch per minute
 
-	output {
-		metrics = [otelcol.exporter.otlphttp.metrics.input]
-	}
+    output {
+        metrics = [otelcol.exporter.otlphttp.metrics.input]
+    }
 }
 
 otelcol.exporter.otlphttp "metrics" {
-	client {
-		endpoint = sys.env("KATO_TELEMETRY_ENDPOINT")
-		auth     = otelcol.auth.headers.kato.handler
-	}
+    client {
+        endpoint = sys.env("KATO_TELEMETRY_ENDPOINT")
+        auth     = otelcol.auth.headers.kato.handler
+    }
 
-	sending_queue {
-		storage       = otelcol.storage.file.queue.handler
-		queue_size    = 1500 // one batch/min -> ~25 h, just over the 24 h OOO window
-		num_consumers = 2    // oldest-first drain; keeps Loki/Prometheus ordering bounds
-	}
+    sending_queue {
+        storage       = otelcol.storage.file.queue.handler
+        queue_size    = 1500 // one batch/min -> ~25 h, just over the 24 h OOO window
+        num_consumers = 2    // oldest-first drain; keeps Loki/Prometheus ordering bounds
+    }
 
-	retry_on_failure {
-		max_elapsed_time = "0s" // retry until success; the default 5m discards data
-	}
+    retry_on_failure {
+        max_elapsed_time = "0s" // retry until success; the default 5m discards data
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -228,75 +230,75 @@ otelcol.exporter.otlphttp "metrics" {
 // ---------------------------------------------------------------------------
 
 loki.source.windowsevent "application" {
-	eventlog_name = "Application"
-	xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
-	forward_to    = [loki.process.eventlog.receiver]
+    eventlog_name = "Application"
+    xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
+    forward_to    = [loki.process.eventlog.receiver]
 }
 
 loki.source.windowsevent "system" {
-	eventlog_name = "System"
-	xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
-	forward_to    = [loki.process.eventlog.receiver]
+    eventlog_name = "System"
+    xpath_query   = "*[System[(Level=1 or Level=2 or Level=3)]]"
+    forward_to    = [loki.process.eventlog.receiver]
 }
 
 // The windowsevent JSON body carries "level" (numeric 1-3), "levelText" (rendered in the
 // Windows display language) and "channel". The level label is derived from the numeric
 // field so it is always one of Critical / Error / Warning, whatever the kiosk's locale.
 loki.process "eventlog" {
-	stage.json {
-		expressions = {
-			level_num = "level",
-			channel   = "",
-		}
-	}
+    stage.json {
+        expressions = {
+            level_num = "level",
+            channel   = "",
+        }
+    }
 
-	stage.template {
-		source   = "level"
-		template = `{{ if eq .level_num "1" }}Critical{{ else if eq .level_num "2" }}Error{{ else if eq .level_num "3" }}Warning{{ end }}`
-	}
+    stage.template {
+        source   = "level"
+        template = `{{ if eq .level_num "1" }}Critical{{ else if eq .level_num "2" }}Error{{ else if eq .level_num "3" }}Warning{{ end }}`
+    }
 
-	stage.labels {
-		values = {
-			level   = "",
-			channel = "",
-		}
-	}
+    stage.labels {
+        values = {
+            level   = "",
+            channel = "",
+        }
+    }
 
-	forward_to = [otelcol.receiver.loki.default.receiver]
+    forward_to = [otelcol.receiver.loki.default.receiver]
 }
 
 // Labels become log attributes (Loki structured metadata, not index labels).
 otelcol.receiver.loki "default" {
-	output {
-		logs = [otelcol.processor.batch.logs.input]
-	}
+    output {
+        logs = [otelcol.processor.batch.logs.input]
+    }
 }
 
 otelcol.processor.batch "logs" {
-	timeout             = "60s"
-	send_batch_size     = 500
-	send_batch_max_size = 500
+    timeout             = "60s"
+    send_batch_size     = 500
+    send_batch_max_size = 500
 
-	output {
-		logs = [otelcol.exporter.otlphttp.logs.input]
-	}
+    output {
+        logs = [otelcol.exporter.otlphttp.logs.input]
+    }
 }
 
 otelcol.exporter.otlphttp "logs" {
-	client {
-		endpoint = sys.env("KATO_TELEMETRY_ENDPOINT")
-		auth     = otelcol.auth.headers.kato.handler
-	}
+    client {
+        endpoint = sys.env("KATO_TELEMETRY_ENDPOINT")
+        auth     = otelcol.auth.headers.kato.handler
+    }
 
-	sending_queue {
-		storage       = otelcol.storage.file.queue.handler
-		queue_size    = 4500 // ~72 h at <= 1 batch/min; event bursts > 500 per minute shorten it
-		num_consumers = 2
-	}
+    sending_queue {
+        storage       = otelcol.storage.file.queue.handler
+        queue_size    = 4500 // ~72 h at <= 1 batch/min; event bursts > 500 per minute shorten it
+        num_consumers = 2
+    }
 
-	retry_on_failure {
-		max_elapsed_time = "0s"
-	}
+    retry_on_failure {
+        max_elapsed_time = "0s"
+    }
 }
 '@
 $SyncIdentity = @'
