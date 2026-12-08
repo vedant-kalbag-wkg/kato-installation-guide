@@ -784,19 +784,19 @@ function Write-TextFile($path, $text) {
 
 # The two files the step installs: config.alloy and sync-identity.ps1 from wkg-electron-app
 # scripts/kiosk-telemetry/ (PR #90), with each tab written as 4 spaces and each section sign as
-# "section", so that a paste cannot mangle them. Change them there first, then copy them here
+# "section " (with a space), so that a paste cannot mangle them. Change them there first, then copy them here
 # with the same two substitutions and nothing else.
 $ConfigAlloy = @'
 // Kiosk host telemetry -> kato (OTLP/HTTP).
 //
 // Installed by install.ps1 into C:\Program Files\GrafanaLabs\Alloy\config.alloy.
-// Contract with kato: docs/kiosk-telemetry-ingestion.md section9 (kato repo). Metric names,
-// collectors and the service allowlist must match the relay allowlist (section5.2); anything
+// Contract with kato: docs/kiosk-telemetry-ingestion.md section 9 (kato repo). Metric names,
+// collectors and the service allowlist must match the relay allowlist (section 5.2); anything
 // else is dropped server-side. Requires --stability.level=public-preview
 // (otelcol.storage.file), which install.ps1 sets in the service arguments.
 
 // ---------------------------------------------------------------------------
-// Credentials (section9.4). sync-identity.ps1 (SYSTEM scheduled task) copies kioskId and
+// Credentials (section 9.4). sync-identity.ps1 (SYSTEM scheduled task) copies kioskId and
 // apiKey from the POS app's kiosk-identity.json into these SYSTEM-only files. The key
 // is never parsed inside Alloy, so it stays a secret end to end. local.file picks up
 // a rotated key without an Alloy restart.
@@ -824,7 +824,7 @@ otelcol.auth.headers "kato" {
 }
 
 // ---------------------------------------------------------------------------
-// On-device buffering (section9.3): one persistent store, one queue per exporter.
+// On-device buffering (section 9.3): one persistent store, one queue per exporter.
 // ---------------------------------------------------------------------------
 
 otelcol.storage.file "queue" {
@@ -837,14 +837,14 @@ otelcol.storage.file "queue" {
 }
 
 // ---------------------------------------------------------------------------
-// Metrics: windows + self -> one scrape (60 s) -> section5.2 allowlist -> OTLP.
+// Metrics: windows + self -> one scrape (60 s) -> section 5.2 allowlist -> OTLP.
 // ---------------------------------------------------------------------------
 
 prometheus.exporter.windows "default" {
     enabled_collectors = ["cpu", "cpu_info", "logical_disk", "memory", "net", "os", "system", "service"]
 
     service {
-        include = "Spooler" // section9.1 allowlist; must match the relay and KioskCriticalServiceDown
+        include = "Spooler" // section 9.1 allowlist; must match the relay and KioskCriticalServiceDown
     }
 }
 
@@ -856,7 +856,7 @@ prometheus.scrape "kiosk" {
     forward_to      = [prometheus.relabel.allowlist.receiver]
 }
 
-// Send exactly the section5.2 allowlist (section9.1): prometheus.exporter.self alone exposes hundreds
+// Send exactly the section 5.2 allowlist (section 9.1): prometheus.exporter.self alone exposes hundreds
 // of internal series that the relay would drop anyway, and every byte counts on a weak
 // network. Prometheus names here (before OTLP translation). The relay allowlist stays the
 // authority; keep this list in step with it.
