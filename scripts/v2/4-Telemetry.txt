@@ -187,7 +187,7 @@ prometheus.scrape "kiosk" {
 prometheus.relabel "allowlist" {
     rule {
         source_labels = ["__name__"]
-        regex         = "(windows_(cpu_time|logical_disk_read_bytes|logical_disk_write_bytes|net_bytes_received|net_bytes_sent|net_packets_received_errors|net_packets_outbound_errors)|otelcol_exporter_send_failed_(metric_points|log_records))(_total)?|windows_(memory_available_bytes|memory_physical_total_bytes|logical_disk_free_bytes|logical_disk_size_bytes|os_info|cpu_info|system_boot_time_timestamp_seconds|service_state)|otelcol_exporter_queue_size"
+        regex         = "(windows_(cpu_time|logical_disk_read_bytes|logical_disk_write_bytes|net_bytes_received|net_bytes_sent|net_packets_received_errors|net_packets_outbound_errors)|otelcol_exporter_send_failed_(metric_points|log_records))(_total)?|windows_(memory_available_bytes|memory_physical_total_bytes|logical_disk_free_bytes|logical_disk_size_bytes|os_info|cpu_info|system_boot_time_timestamp|service_state)|otelcol_exporter_queue_size"
         action        = "keep"
     }
 
