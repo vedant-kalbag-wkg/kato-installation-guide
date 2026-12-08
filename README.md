@@ -6,8 +6,8 @@ the work:
 | Section | Audience | Covers |
 |---|---|---|
 | Part 1 | Account Managers | Command Centre: location, kiosk, configuration, prep checks, installation record; send IT the kiosk's link. |
-| Part 2 | IT | Copy the Kiosk ID and generate the API key from that link (used at once, never saved). Option A: one N-central setup script builds the machine, installs the app and locks it down. Option B: the same by hand, using Appendix A. |
-| Appendix A | IT | The whole install by hand, step by step: A.1 FreedomPay FCC, A.2 PAL flashing and verification, A.3 the Kato app, A.4 the shell lock. The setup script does all of it. |
+| Part 2 | IT | Copy the Kiosk ID and generate the API key from that link (used at once, never saved). Option A: one N-central setup script builds the machine, installs the app and kiosk telemetry, and locks it down. Option B: the same by hand, using Appendix A. |
+| Appendix A | IT | The whole install by hand, step by step: A.1 FreedomPay FCC, A.2 PAL flashing and verification, A.3 the Kato app, A.4 the shell lock, A.5 kiosk telemetry (Grafana Alloy). The setup script does all of it. |
 | Appendix B | Both | One-page quick reference. |
 
 ## Build
@@ -51,9 +51,20 @@ from the FreedomPay certification guide, because it is outdated.
   - `2-Kiosk-App.txt`: downloads, installs and checks the Kato app as
     SelfBooker.
   - `3-Shell-Lock.txt`: Shell Launcher lockdown, then a restart into Kato.
-  - `setup_kiosk.ps1`: all three steps in one script, with every setting
-    at the top. It holds the full code of each step, so rebuild it after
-    editing a step. Its output is also saved to `C:\installation.log`.
+  - `4-Telemetry.txt`: kiosk telemetry. Installs Grafana Alloy (pinned
+    version, installer SHA-256 checked) to send host metrics and Warning+
+    Event Logs to the Kato monitoring stack, with the kiosk's Kiosk ID and
+    API key from the identity file. The telemetry link comes from the
+    identity file's `apiBaseUrl` (`-TelemetryUrl` overrides it). Runs any
+    time after step 2, also on a locked-down kiosk. It is the scripted form
+    of `install.ps1` in wkg-electron-app `scripts/kiosk-telemetry/`, and
+    holds copies of that folder's `config.alloy` and `sync-identity.ps1`:
+    change them there first, then copy them here unchanged.
+  - `setup_kiosk.ps1`: all four steps in one script, run in the order 1, 2,
+    4, 3 (telemetry before the shell lock, which restarts the machine),
+    with every setting at the top. It holds the full code of each step, so
+    rebuild it after editing a step. Its output is also saved to
+    `C:\installation.log`.
 
   Every script must survive being pasted line by line into PowerShell 5.1:
   `} catch {` / `} else {` on the same line as the closing brace, and no bare

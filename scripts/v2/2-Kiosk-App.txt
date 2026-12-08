@@ -1,5 +1,5 @@
 <#
-  v2, step 2 of 3. Guide: Part 2, Option A (by hand: Appendix A.3).
+  v2, step 2 of 4. Guide: Part 2, Option A (by hand: Appendix A.3).
   Download the latest Kato app installer named in the update feed's latest.yml
   into the installer folder (checked against the feed's sha512), install it
   per-user into the target account via a scheduled task, verify the installed
@@ -10,7 +10,7 @@
   Run as SYSTEM. SelfBooker need not be signed in: if it isn't, the install runs
   as SelfBooker in the background, with the password the machine keeps for its
   automatic sign-in, and the 30s start check is skipped.
-  Next: 3-Shell-Lock.txt
+  Next: 4-Telemetry.txt, then 3-Shell-Lock.txt
 #>
 
 $TargetUser = 'SelfBooker'
@@ -367,7 +367,7 @@ try {
   Write-Host ""
   Write-Host ("=== SUCCESS in {0:n1}s (v{1}) ===" -f ((Get-Date)-$start).TotalSeconds, $build.Version) -ForegroundColor Green
   Show-Summary
-  Write-Host "Next: 3-Shell-Lock.txt"
+  Write-Host "Next: 4-Telemetry.txt, then 3-Shell-Lock.txt"
   Write-Host ""
   $exitCode = 0
 } catch { # on the same line as the }: pasted into PowerShell 5.1, a } alone on its line runs the try without it
