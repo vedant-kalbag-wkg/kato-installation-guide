@@ -1,5 +1,5 @@
 <#
-  v2, step 4 of 4. Guide: Part 2, Option A (by hand: Appendix A.5).
+  v2, step 3 of 4. Guide: Part 2, Option A (by hand: Appendix A.4).
   Kiosk telemetry: installs Grafana Alloy as a Windows service that sends this
   kiosk's host metrics and its Warning, Error and Critical Event Log entries to
   the Kato monitoring stack (Command Centre's kiosk card), signed in with the
@@ -20,11 +20,11 @@
   (api.weknow.technology: live, dev.weknow.technology: dev); for any other,
   pass -TelemetryUrl. Needs outbound HTTPS to github.com and
   objects.githubusercontent.com (or -AlloyInstallerUrl) and the telemetry host.
-  Run as SYSTEM, after step 2. setup_kiosk.ps1 runs it before step 3's shell
-  lock, which restarts the machine. On its own it works any time after step 2,
-  also on a kiosk that is already locked down. Rerunning is safe: Alloy is only
-  installed if it is not on 1.22.0; the rest is written again.
-  Next: 3-Shell-Lock.txt, unless the kiosk is already locked down
+  Run as SYSTEM, after step 2 and before step 4's shell lock, which restarts
+  the machine. On its own it works any time after step 2, also on a kiosk that
+  is already locked down. Rerunning is safe: Alloy is only installed if it is
+  not on 1.22.0; the rest is written again.
+  Next: 4-Shell-Lock.txt, unless the kiosk is already locked down
 #>
 
 $TargetUser = 'SelfBooker'
@@ -469,7 +469,7 @@ try {
   }
 
   Write-Host ""
-  Write-Host "=== WKG Kiosk v2 step 4 - kiosk telemetry on $env:COMPUTERNAME ==="
+  Write-Host "=== WKG Kiosk v2 step 3 - kiosk telemetry on $env:COMPUTERNAME ==="
   Write-Host ""
 
   Step 'Validating parameters'
@@ -643,7 +643,7 @@ try {
   Write-Host ""
   Write-Host ("=== SUCCESS in {0:n1}s ===" -f ((Get-Date)-$start).TotalSeconds) -ForegroundColor Green
   Show-Summary
-  Write-Host "Next: 3-Shell-Lock.txt, unless the kiosk is already locked down"
+  Write-Host "Next: 4-Shell-Lock.txt, unless the kiosk is already locked down"
   Write-Host ""
   $exitCode = 0
 } catch { # on the same line as the }: pasted into PowerShell 5.1, a } alone on its line runs the try without it
