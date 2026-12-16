@@ -1,5 +1,5 @@
 <#
-  v2, step 1 of 3. Guide: Part 2, Option A (by hand: Appendix A.1-A.2).
+  v2, step 1 of 4. Guide: Part 2, Option A (by hand: Appendix A.1-A.2).
   Appendix A.1-A.2 (FreedomPay FCC, PAL flashing) for one region:
     1. Install FCC - skipped if its services already exist
     2. Apply the WeKnow configuration:

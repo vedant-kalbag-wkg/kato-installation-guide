@@ -1,5 +1,5 @@
 <#
-  v2, step 2 of 3. Guide: Part 2, Option A (by hand: Appendix A.3).
+  v2, step 2 of 4. Guide: Part 2, Option A (by hand: Appendix A.3).
   Download the latest Kato app installer named in the update feed's latest.yml
   into the installer folder (checked against the feed's sha512), install it
   per-user into the target account via a scheduled task, verify the installed
@@ -10,7 +10,7 @@
   Run as SYSTEM. SelfBooker need not be signed in: if it isn't, the install runs
   as SelfBooker in the background, with the password the machine keeps for its
   automatic sign-in, and the 30s start check is skipped.
-  Next: 3-Shell-Lock.txt
+  Next: 3-Telemetry.txt, then 4-Shell-Lock.txt
 #>
 
 $TargetUser = 'SelfBooker'
@@ -343,8 +343,8 @@ try {
   Ok 'Identity file matches'
 
   if (-not $signedIn) {
-    # Kato needs a desktop to show on; step 3's restart signs SelfBooker in and starts it
-    $summary['Launch'] = "not checked - $TargetUser was not signed in; the restart in step 3 starts Kato"
+    # Kato needs a desktop to show on; step 4's restart signs SelfBooker in and starts it
+    $summary['Launch'] = "not checked - $TargetUser was not signed in; the restart in step 4 starts Kato"
   } else {
     Step "Starting Kato as $TargetUser (30s)"
     # a bad config (e.g. wrong API endpoints) installs fine but Kato closes straight away
@@ -356,7 +356,7 @@ try {
       Register-ScheduledTask -TaskName $task -Action (New-ScheduledTaskAction -Execute $exe) -Principal $principal -Force -ErrorAction Stop | Start-ScheduledTask -ErrorAction Stop
       Start-Sleep 30
       $kato = Get-Kato
-      $kato | Stop-Process -Force # step 3's shell lock starts it for real
+      $kato | Stop-Process -Force # step 4's shell lock starts it for real
       Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
     }
     if (-not $kato) { throw "Kato closed within 30s of starting - check its config and $json" }
@@ -367,7 +367,7 @@ try {
   Write-Host ""
   Write-Host ("=== SUCCESS in {0:n1}s (v{1}) ===" -f ((Get-Date)-$start).TotalSeconds, $build.Version) -ForegroundColor Green
   Show-Summary
-  Write-Host "Next: 3-Shell-Lock.txt"
+  Write-Host "Next: 3-Telemetry.txt, then 4-Shell-Lock.txt"
   Write-Host ""
   $exitCode = 0
 } catch { # on the same line as the }: pasted into PowerShell 5.1, a } alone on its line runs the try without it
