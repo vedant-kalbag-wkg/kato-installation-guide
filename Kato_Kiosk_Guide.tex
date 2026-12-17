@@ -528,9 +528,12 @@ then the shell lock with \wpath{SLUtility}.\\
 \begin{itemize}
   \item The \textbf{PDQ is plugged in}. The build cannot be verified
         without it.
-  \item You know the kiosk's \textbf{region}: \wpath{UK}, \wpath{DE},
-        \wpath{ES} or \wpath{PT}. It picks the FreedomPay config and PAL
-        package.
+  \item You know the kiosk's \textbf{region} (\wpath{UK}, \wpath{DE},
+        \wpath{ES}, \wpath{PT}, \wpath{AU} or \wpath{US}) and its
+        \textbf{card terminal}: \wpath{TS} if it has a touchscreen
+        (Lane/3600TS), \wpath{NonTS} if not (Lane/3600, Lane/5000). They
+        pick the FreedomPay config and PAL packages. US has both; AU has
+        \wpath{NonTS} only; UK, DE, ES and PT have \wpath{TS} only.
   \item \wpath{SelfBooker} is \textbf{signed in}, or \textbf{signs in
         automatically} when the machine starts. The script installs the
         app as \wpath{SelfBooker} either way.
@@ -593,9 +596,10 @@ because step~4 restarts the machine.
         \href{https://raw.githubusercontent.com/vedant-kalbag-wkg/kato-installation-guide/main/scripts/v2/setup_kiosk.ps1}{%
           \colorbox{weknowazure}{\color{white}\bfseries\strut\quad Open setup\_kiosk.ps1\quad}}
         \end{center}
-  \item In Notepad, replace the three values at the top
-        (\wpath{\$Region}, \wpath{\$KioskId} and \wpath{\$ApiKey}) with
-        the region and the values from \S\ref{sec:getkeys}. Keep the
+  \item In Notepad, replace the four values at the top
+        (\wpath{\$Region}, \wpath{\$Terminal}, \wpath{\$KioskId} and
+        \wpath{\$ApiKey}) with the region, the card terminal and the
+        values from \S\ref{sec:getkeys}. Keep the
         quotes, and do not change anything below them. If a value is
         still a placeholder, the script stops at once.
   \item Select all and copy again. Keep Notepad open. If the script
@@ -618,13 +622,15 @@ because step~4 restarts the machine.
 \color{white}\textbf{What it does} &
 \color{white}\textbf{Skipped on a rerun}\\
 1 FreedomPay &
-Appendices~\ref{sec:fcc} and~\ref{sec:pal} for the region: installs FCC 5.3.2.15 silently,
+Appendices~\ref{sec:fcc} and~\ref{sec:pal} for the region and card terminal: installs FCC 5.3.2.15 silently,
 deletes the \wpath{Atlas\textbackslash PAL} key, copies the config, runs
 the PAL package and restarts the services in order. Then waits up to two
-minutes for \emph{Lane Open}, \emph{Successfully pushed} and
-\emph{PalWriteSucceeded} in the FCC log. &
-The FCC install, if FCC is there. The PAL package and the service
-restart, if this region's package was the last one run.\\
+minutes for \emph{Lane Open},
+\emph{Successfully pushed} and \emph{PalWriteSucceeded} in the FCC log.
+AU and US then run a second package the same way
+(\S\ref{sec:palsecond}). &
+The FCC install, if FCC is there. Each PAL package and its service
+restart, if an earlier run already ran it.\\
 \rowcolor{weknowgreyL}
 2 Kiosk App &
 Downloads the latest Kato installer into
@@ -732,7 +738,7 @@ with the values passed in:
   \item On the device, open \textbf{Tools $\rightarrow$ Task Execution},
         choose the script, and run it with \textbf{LocalSystem} and these
         command-line parameters:\\
-        \wpath{-Region UK -KioskId <id> -ApiKey <key>}
+        \wpath{-Region UK -Terminal TS -KioskId <id> -ApiKey <key>}
   \item Read the \textbf{Output} pane for
         \texttt{=== ALL 4 STEPS PASSED ===}, or
         \wpath{C:\textbackslash installation.log} after the restart.
@@ -874,9 +880,14 @@ do the completed steps again.
 \texttt{Set ... at the top of the script before running} &
 A value is not set. Set it in Notepad and paste again.\\
 \rowcolor{weknowgreyL}
-\texttt{Region must be one of ...} &
-Use \wpath{UK}, \wpath{DE}, \wpath{ES} or \wpath{PT}, in capital
-letters.\\
+\texttt{Region and Terminal must be one of ...} &
+Use a pair from the list, written exactly as shown, e.g.\ \wpath{UK} and
+\wpath{TS}. A pair not listed has no PAL package yet.\\
+\rowcolor{weknowgreyL}
+\texttt{FCC log has no ... so ... was not run} &
+AU or US: the terminal did not confirm the first package, so step~1
+stopped before the second. Check the PDQ, then paste step~1 again. It
+runs only the second package.\\
 \texttt{KioskId is malformed}, \texttt{ApiKey is malformed} &
 Copy the value again from Command Centre. An API key starts with
 \wpath{kcs\_}. If you do not have the key, make a new key.\\
@@ -1283,8 +1294,9 @@ The scripts download it from
 \wpath{https://wkgdevstore.blob.core.windows.net/kiosk/FCC/}.\\
 \rowcolor{weknowgreyL}
 Config + PAL bundle for the region &
-UK from the same mirror. The scripts take UK, DE, ES or PT from the same
-place as the installer.\\
+UK from the same mirror. The scripts take every region from the same
+place as the installer, under \wpath{<region>/<TS or NonTS>/}: a
+\wpath{config} folder, and a folder for each PAL package.\\
 PDQ (card terminal) &
 Connected to the machine. You cannot check the build without it.\\
 \end{tabularx}
@@ -1367,8 +1379,31 @@ Do not hand the machine on until all four checks below pass.
 \begin{wkinfo}[Done when]
 Both services are running, and the log shows \textbf{Lane Open}, a
 successful package push and a \textbf{PalWriteSucceeded} at the latest
-timestamp. The machine is now ready for the Kato app (\S\ref{sec:app}).
+timestamp. For AU and US, apply the second package next
+(\S\ref{sec:palsecond}). Otherwise the machine is now ready for the Kato
+app (\S\ref{sec:app}).
 \end{wkinfo}
+
+\subsubsection{AU and US: the second package}\label{sec:palsecond}
+
+AU and US need a second package, applied only once the checks above
+pass.
+
+\begin{enumerate}
+  \item Copy the files of the second package into\\
+        \wpath{C:\textbackslash ProgramData\textbackslash FreedomPay\textbackslash Freeway Commerce Connect\textbackslash pal}
+        \begin{itemize}
+          \item AU: the \wpath{AU\_supplement} folder.
+          \item US: the \wpath{US\_FCC\_change} folder, which holds an
+                updated \wpath{profile.dat}.
+        \end{itemize}
+  \item Restart the services in this order:
+        \wpath{FreewayServerService} $\rightarrow$ \wpath{FreewayClientService}
+  \item AU: in the FCC log, confirm both
+        \emph{[PalProfileEngine] Successfully pushed package
+        emv\_au\_currencyselect} and \emph{[PAL Manager] Profile push
+        completed successfully}. US: confirm a new \textbf{Lane Open}.
+\end{enumerate}
 
 \subsection{Kato app}\label{sec:app}
 
@@ -1648,7 +1683,8 @@ the full detail is in the sections above.
   \item \emptybox\ N-central remote connection: \textbf{System Shell},
         PowerShell mode.
   \item \emptybox\ Open \wpath{setup\_kiosk.ps1}; copy it into Notepad;
-        set \wpath{\$Region}, \wpath{\$KioskId}, \wpath{\$ApiKey}.
+        set \wpath{\$Region}, \wpath{\$Terminal}, \wpath{\$KioskId},
+        \wpath{\$ApiKey}.
   \item \emptybox\ Copy it all; paste it into the shell; press
         \textbf{Enter twice}. Keep Notepad open.
   \item \emptybox\ Wait for \texttt{ALL 4 STEPS PASSED}. Step~1's

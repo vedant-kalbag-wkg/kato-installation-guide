@@ -47,7 +47,11 @@ from the FreedomPay certification guide, because it is outdated.
   SYSTEM), or run from the N-central repository with parameters. The guide
   links to them on `main` (raw.githubusercontent.com), so a push to `main`
   updates what IT get.
-  - `1-FreedomPay.ps1`: Appendix A.1 and A.2 for one region (`UK`, `DE`, `ES`, `PT`).
+  - `1-FreedomPay.ps1`: Appendix A.1 and A.2 for one region and card
+    terminal (`UK`, `DE`, `ES`, `PT` with `TS`; `AU` with `NonTS`; `US` with
+    either).
+    AU and US run a second package once the log confirms the first. The
+    feed holds `FCC/<region>/<TS|NonTS>/config/` and a folder per package.
   - `2-Kiosk-App.txt`: downloads, installs and checks the Kato app as
     SelfBooker.
   - `3-Telemetry.txt`: kiosk telemetry. Installs Grafana Alloy (pinned
