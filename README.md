@@ -48,8 +48,8 @@ from the FreedomPay certification guide, because it is outdated.
   links to them on `main` (raw.githubusercontent.com), so a push to `main`
   updates what IT get.
   - `1-FreedomPay.ps1`: Appendix A.1 and A.2 for one region and card
-    terminal (`UK`, `DE`, `ES`, `PT` with `TS`; `AU` with `NonTS`; `US` with
-    either).
+    terminal (`UK`, `DE`, `ES`, `PT` with `TS`; `AU` with `NonTS`; `CZ`,
+    `US` with either).
     AU and US run a second package once the log confirms the first. The
     feed holds `FCC/<region>/<TS|NonTS>/config/` and a folder per package.
   - `2-Kiosk-App.txt`: downloads, installs and checks the Kato app as
