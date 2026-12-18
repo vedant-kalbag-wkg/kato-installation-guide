@@ -13,7 +13,7 @@
   Every setting is here, once: the steps get these values, whatever their own copies say.
 #>
 
-$Region = '{UK|DE|ES|PT|AU|US}'
+$Region = '{UK|DE|ES|PT|CZ|AU|US}'
 $Terminal = '{TS|NonTS}' # the card terminal: TS has a touchscreen (Lane/3600TS), NonTS does not (Lane/3600, Lane/5000)
 $KioskId = '{KIOSK_ID_FROM_COMMAND_CENTRE}'
 $ApiKey = '{API_KEY_FROM_COMMAND_CENTRE}'
@@ -49,7 +49,7 @@ $steps['1-FreedomPay'] = {
   Run as SYSTEM, with the PDQ plugged in. Next: 2-Kiosk-App.txt
 #>
 
-$Region = '{UK|DE|ES|PT|AU|US}'
+$Region = '{UK|DE|ES|PT|CZ|AU|US}'
 $Terminal = '{TS|NonTS}' # the card terminal: TS has a touchscreen (Lane/3600TS), NonTS does not (Lane/3600, Lane/5000)
 $FccFeedUrl = 'https://wkgdevstore.blob.core.windows.net/kiosk/FCC/'
 
@@ -62,6 +62,8 @@ $packages = [ordered]@{
   'DE TS' = @{ Name = 'Lane3600TS_UPP07_96_00_0005_DE_EMV_OnlinePIN_NoDebit_A_20240814'; Files = 'config-regional.upp-L3600TS.palpkg' }
   'ES TS' = @{ Name = 'Lane3600TS_UPP07_96_00_0005_ES_EMV_OnlinePIN_NoDebit_A_20250328'; Files = 'config-regional.upp-L3600TS.palpkg' }
   'PT TS' = @{ Name = 'Lane3600TS_UPP07_96_00_0005_PT_EMV_OnlinePIN_NoDebit_A_20240814'; Files = 'config-regional.upp-L3600TS.palpkg' }
+  'CZ TS' = @{ Name = 'Lane3600TS_UPP07_96_00_0005_CZ_EMV_OnlinePIN_NoDebit_A_20250127'; Files = 'config-regional.upp-L3600TS.palpkg' }
+  'CZ NonTS' = @{ Name = 'Lane3600_UPP07_96_00_0005_CZ_EMV_OnlinePIN_NoDebit_A_20250127'; Files = 'config-regional.upp-L3600.palpkg' }
   'AU NonTS' = @{ Name = 'lane5000_ram_pal_au_2'; Files = 'baseconfig.ram-LANE5000.palpkg', 'firmware-2251AUS.ram-LANE5000.palpkg' },
     @{ Name = 'AU_supplement'; Files = 'emv-onlinePIN-au-cs.ram.palpkg'; Log = 'Successfully pushed package emv_au_currencyselect', 'Profile push completed successfully' }
   'US TS' = @{ Name = 'Lane3600TS_UPP07_83_70_0002_US_MultiOGZ_EMV_OnlinePIN_Debit'; Files = 'baseconfig.upp-L3600TS.palpkg', 'firmware.upp-L3600TS.palpkg' },
