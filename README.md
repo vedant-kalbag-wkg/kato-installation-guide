@@ -70,6 +70,18 @@ from the FreedomPay certification guide, because it is outdated.
     rebuild it after editing a step. Its output is also saved to
     `C:\installation.log`.
 
+  **Test kiosks (UAT):** set `$Uat = $true` at the top, or add `-Uat` (no
+  value) on the command line, in `setup_kiosk.ps1`, `1-FreedomPay.ps1` or
+  `2-Kiosk-App.txt`. The default is live. Rerun with or without it to switch.
+  - Step 1 changes `freewayServer`, `freewayUrl` and both `cardStorUrl`
+    settings from `cs.freedompay.us` to `cs.uat.freedompay.com`. It stops if
+    the feed's config does not hold the four live URLs.
+  - Step 2 uses `dev.weknow.technology` for the API and fleet endpoints, and
+    step 3 follows them to `telemetry-dev`. The Kiosk ID and API key must
+    come from the dev Command Centre.
+  - Unchanged: the BIN map and currency rate downloads, the PAL packages, and
+    the store and terminal IDs.
+
   Every script must survive being pasted line by line into PowerShell 5.1:
   `} catch {` / `} else {` on the same line as the closing brace, and no bare
   `exit`. The guide's command boxes follow the same rule: every line is a

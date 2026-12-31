@@ -694,6 +694,17 @@ Set \wpath{\$TelemetryUrl} at the top only if the WKG Technology team
 gives you a different link.
 \end{wkinfo}
 
+\begin{wkwarn}[Test kiosks only: the UAT setting]
+Leave \wpath{\$Uat} as \wpath{\$false} on every live kiosk. Set it to
+\wpath{\$true} only on a test kiosk: payments then go to FreedomPay's test
+service (\wpath{cs.uat.freedompay.com}), and Kato and telemetry use
+\wpath{dev.weknow.technology}. The Kiosk ID and API key must be from the
+dev Command Centre. Step~1's summary shows \texttt{UAT} or \texttt{live} on
+the \texttt{Payments} line. To make the kiosk live, set
+\wpath{\$false} and the live Kiosk ID and API key, run the script again,
+then restart the machine.
+\end{wkwarn}
+
 \begin{wkinfo}[The script does not set the printer]
 The app installs with the default port, \wpath{COM8}. Step 2's summary
 shows the port it ended up with on the \texttt{App} line. If the printer
