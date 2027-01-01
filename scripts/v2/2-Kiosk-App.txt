@@ -24,6 +24,7 @@ $RequireVersion = $null # e.g. '1.1.1' to refuse anything else; $null accepts wh
 # identity file as apiBaseUrl and fleetSocketUrl; step 2 sets them there too if the installer doesn't
 $ApiUrl = 'https://api.weknow.technology/api'
 $FleetUrl = 'wss://api.weknow.technology'
+$Uat = $false # $true: a test kiosk, the live endpoints above become dev.*. Its Kiosk ID and API key must be from dev too
 # From the N-central repository, pass any of these as command-line
 # parameters instead: -KioskId <id> -ApiKey <key>
 
@@ -136,16 +137,19 @@ public static class WkgLsa {
 }
 
 try {
-  $names = 'TargetUser', 'InstallerDir', 'KioskId', 'ApiKey', 'KioskFeedUrl', 'RequireVersion', 'ApiUrl', 'FleetUrl'
+  $names = 'TargetUser', 'InstallerDir', 'KioskId', 'ApiKey', 'KioskFeedUrl', 'RequireVersion', 'ApiUrl', 'FleetUrl', 'Uat'
   for ($i = 0; $i -lt $args.Count; $i += 2) {
     $name = "$($args[$i])".TrimStart('-').TrimEnd(':')
     if ($name -notin $names) { throw "Unknown parameter '$($args[$i])'. Use: -$($names -join ', -')" }
+    if ($name -eq 'Uat') { $Uat = $true; $i--; continue } # a flag: no value follows it
     Set-Variable -Name $name -Value "$($args[$i + 1])"
   }
 
   Write-Host ""
-  Write-Host "=== WKG Kiosk v2 step 2 - Kiosk App on $WorkstationId ==="
+  Write-Host "=== WKG Kiosk v2 step 2 - Kiosk App$(if ($Uat) { ' (UAT)' }) on $WorkstationId ==="
   Write-Host ""
+
+  if ($Uat) { $ApiUrl, $FleetUrl = $ApiUrl, $FleetUrl -replace '//api\.weknow\.technology', '//dev.weknow.technology' }
 
   Step 'Validating parameters'
   $checks = @{
@@ -362,6 +366,7 @@ try {
     if (-not $kato) { throw "Kato closed within 30s of starting - check its config and $json" }
     $summary['Launch'] = if ($wasRunning) { "Kato already running as $TargetUser (locked down), left running" } else { "Kato ran for 30s as $TargetUser, then was closed" }
     Ok 'Kato kept running'
+    if ($wasRunning -and $wrong) { Warn 'Kato is still running with its old endpoints - restart the machine' }
   }
 
   Write-Host ""

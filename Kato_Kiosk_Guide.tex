@@ -629,8 +629,8 @@ minutes for \emph{Lane Open},
 \emph{Successfully pushed} and \emph{PalWriteSucceeded} in the FCC log.
 AU and US then run a second package the same way
 (\S\ref{sec:palsecond}). &
-The FCC install, if FCC is there. Each PAL package and its service
-restart, if an earlier run already ran it.\\
+The FCC install, if FCC is there. Each PAL package, if an earlier run
+already ran it. The FCC services always restart.\\
 \rowcolor{weknowgreyL}
 2 Kiosk App &
 Downloads the latest Kato installer into
@@ -682,8 +682,9 @@ The run ends with \texttt{=== STOPPED at <step> ===}, under that step's
 \texttt{FAILED} message and a \texttt{Failed at} line naming what it was
 doing. Fix the cause (\S\ref{sec:scripttrouble}), then copy the script
 from Notepad, paste it again and press \textbf{Enter twice}. Rerunning is
-safe and quick: steps already done are skipped, so a
-rerun on a finished kiosk changes nothing.
+safe and quick: steps already done are skipped. Step~1 always restarts the
+FCC services, which stops card payments for a moment, so do not rerun it
+while a customer is paying.
 \end{wkinfo}
 
 \begin{wkinfo}[The telemetry link]
@@ -693,6 +694,17 @@ is \wpath{api.weknow.technology}, and to
 Set \wpath{\$TelemetryUrl} at the top only if the WKG Technology team
 gives you a different link.
 \end{wkinfo}
+
+\begin{wkwarn}[Test kiosks only: the UAT setting]
+Leave \wpath{\$Uat} as \wpath{\$false} on every live kiosk. Set it to
+\wpath{\$true} only on a test kiosk: payments then go to FreedomPay's test
+service (\wpath{cs.uat.freedompay.com}), and Kato and telemetry use
+\wpath{dev.weknow.technology}. The Kiosk ID and API key must be from the
+dev Command Centre. Step~1's summary shows \texttt{UAT} or \texttt{live} on
+the \texttt{Payments} line. To make the kiosk live, set
+\wpath{\$false} and the live Kiosk ID and API key, run the script again,
+then restart the machine.
+\end{wkwarn}
 
 \begin{wkinfo}[The script does not set the printer]
 The app installs with the default port, \wpath{COM8}. Step 2's summary

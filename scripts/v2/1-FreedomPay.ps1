@@ -10,13 +10,16 @@
        Successfully pushed and PalWriteSucceeded
   AU and US have a second package (AU: the supplement, US: the updated profile.dat), run the same
   way once the log shows the first was taken.
-  A rerun skips 2a, the packages (and their downloads) and 3's log check that the last run got to,
-  and restarts the services only if the config changed.
+  A rerun skips 2a, the packages (and their downloads) and 3's log check that the last run got to.
+  It always restarts the services, which stops card payments for a moment.
+  With $Uat (or -Uat) the four payment URLs in the config go to FreedomPay's UAT instead of live.
+  Rerun with or without it to switch: the config is replaced and the services restarted.
   Run as SYSTEM, with the PDQ plugged in. Next: 2-Kiosk-App.txt
 #>
 
 $Region = '{UK|DE|ES|PT|CZ|AU|US}'
 $Terminal = '{TS|NonTS}' # the card terminal: TS has a touchscreen (Lane/3600TS), NonTS does not (Lane/3600, Lane/5000)
+$Uat = $false # $true: a test kiosk, payments go to FreedomPay UAT. $false: live
 $FccFeedUrl = 'https://wkgdevstore.blob.core.windows.net/kiosk/FCC/'
 
 # The PAL packages for each region and terminal, run in this order. In the feed, under <region>/<terminal>/:
@@ -38,6 +41,8 @@ $packages = [ordered]@{
     $usProfile
 }
 $configFiles = 'FreeWayClientService.exe.config', 'FreeWayServerService.exe.config'
+$livePay = 'https://cs.freedompay.us/' # twice in each config file. The feed's configs are the live ones
+$uatPay = 'https://cs.uat.freedompay.com/'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows large downloads badly on PowerShell 5.1
@@ -97,15 +102,16 @@ function Restart-Fcc {
 }
 
 try {
-  $names = 'Region', 'Terminal', 'FccFeedUrl'
+  $names = 'Region', 'Terminal', 'FccFeedUrl', 'Uat'
   for ($i = 0; $i -lt $args.Count; $i += 2) {
     $name = "$($args[$i])".TrimStart('-').TrimEnd(':')
     if ($name -notin $names) { throw "Unknown parameter '$($args[$i])'. Use: -$($names -join ', -')" }
+    if ($name -eq 'Uat') { $Uat = $true; $i--; continue } # a flag: no value follows it
     Set-Variable -Name $name -Value "$($args[$i + 1])"
   }
 
   Write-Host ""
-  Write-Host "=== WKG Kiosk v2 step 1 - FreedomPay FCC ($Region $Terminal) on $env:COMPUTERNAME ==="
+  Write-Host "=== WKG Kiosk v2 step 1 - FreedomPay FCC ($Region $Terminal, $(if ($Uat) { 'UAT' } else { 'live' })) on $env:COMPUTERNAME ==="
   Write-Host ""
 
   Step 'Validating parameters'
@@ -162,6 +168,18 @@ try {
   Step "Downloading the $Region $Terminal config"
   $configDir = Join-Path $work 'config'
   foreach ($f in $configFiles) { $null = Get-FccFile "$feedDir/config/$f" $configDir }
+  if ($Uat) {
+    Step 'Pointing the config at FreedomPay UAT'
+    $latin1 = [Text.Encoding]::GetEncoding(28591) # one byte per character: the rest of the file stays byte for byte
+    foreach ($f in $configFiles) {
+      $path = Join-Path $configDir $f
+      $text = $latin1.GetString([IO.File]::ReadAllBytes($path))
+      $found = [regex]::Matches($text, [regex]::Escape($livePay)).Count
+      if ($found -ne 2) { throw "$f has $found live payment URLs, expected 2 - not applied" }
+      [IO.File]::WriteAllBytes($path, $latin1.GetBytes($text.Replace($livePay, $uatPay)))
+    }
+    Ok "Four payment URLs set to $uatPay"
+  }
 
   Step 'Checking which PAL package the terminal last took'
   # /reg:64 is the key Registry Editor shows, whatever the bitness of this shell
@@ -208,10 +226,12 @@ try {
     Ok 'Already in place'
     $summary['Config'] = "$Region $Terminal ($feedDir/config), already in place"
   }
+  $summary['Payments'] = if ($Uat) { "UAT ($uatPay) - test cards only" } else { "live ($livePay)" }
 
   if (-not $todo) {
     $summary['PAL'] = "$applied, already taken (not run again; to force it, delete PalPackage in HKEY_LOCAL_MACHINE\SOFTWARE\WeKnow\Kiosk)"
-    if ($changed) { Restart-Fcc } else { $summary['Services'] = 'not restarted - PAL package and config unchanged' }
+    # even if the config was in place: an earlier run may have copied it, then failed before the restart
+    Restart-Fcc
     $summary['Log'] = 'not checked - PAL package not run again'
   }
 

@@ -8,6 +8,7 @@
   Run as SYSTEM (or admin), with the PDQ plugged in. SelfBooker need not be signed in if it signs in automatically. Ends by restarting into Kato, unless it was already locked down with Kato running. Steps already done are skipped on a rerun.
   Paste it whole into a PowerShell window (e.g. N-central Take Control) after setting the
   first four values below, or run it as a file with -Region -Terminal -KioskId -ApiKey.
+  For a test kiosk also set $Uat to $true, or add -Uat.
   The Workstation ID is this computer's name.
   Everything it prints is also added to C:\installation.log, to read after the restart.
   Every setting is here, once: the steps get these values, whatever their own copies say.
@@ -17,6 +18,7 @@ $Region = '{UK|DE|ES|PT|CZ|AU|US}'
 $Terminal = '{TS|NonTS}' # the card terminal: TS has a touchscreen (Lane/3600TS), NonTS does not (Lane/3600, Lane/5000)
 $KioskId = '{KIOSK_ID_FROM_COMMAND_CENTRE}'
 $ApiKey = '{API_KEY_FROM_COMMAND_CENTRE}'
+$Uat = $false # $true: a test kiosk. Payments go to FreedomPay UAT, Kato and telemetry to dev.*; use a Kiosk ID and API key from dev
 # The usual values; change only if told to
 $TargetUser = 'SelfBooker'
 $InstallerDir = "C:\Users\$TargetUser\Documents"
@@ -44,13 +46,16 @@ $steps['1-FreedomPay'] = {
        Successfully pushed and PalWriteSucceeded
   AU and US have a second package (AU: the supplement, US: the updated profile.dat), run the same
   way once the log shows the first was taken.
-  A rerun skips 2a, the packages (and their downloads) and 3's log check that the last run got to,
-  and restarts the services only if the config changed.
+  A rerun skips 2a, the packages (and their downloads) and 3's log check that the last run got to.
+  It always restarts the services, which stops card payments for a moment.
+  With $Uat (or -Uat) the four payment URLs in the config go to FreedomPay's UAT instead of live.
+  Rerun with or without it to switch: the config is replaced and the services restarted.
   Run as SYSTEM, with the PDQ plugged in. Next: 2-Kiosk-App.txt
 #>
 
 $Region = '{UK|DE|ES|PT|CZ|AU|US}'
 $Terminal = '{TS|NonTS}' # the card terminal: TS has a touchscreen (Lane/3600TS), NonTS does not (Lane/3600, Lane/5000)
+$Uat = $false # $true: a test kiosk, payments go to FreedomPay UAT. $false: live
 $FccFeedUrl = 'https://wkgdevstore.blob.core.windows.net/kiosk/FCC/'
 
 # The PAL packages for each region and terminal, run in this order. In the feed, under <region>/<terminal>/:
@@ -72,6 +77,8 @@ $packages = [ordered]@{
     $usProfile
 }
 $configFiles = 'FreeWayClientService.exe.config', 'FreeWayServerService.exe.config'
+$livePay = 'https://cs.freedompay.us/' # twice in each config file. The feed's configs are the live ones
+$uatPay = 'https://cs.uat.freedompay.com/'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows large downloads badly on PowerShell 5.1
@@ -131,15 +138,16 @@ function Restart-Fcc {
 }
 
 try {
-  $names = 'Region', 'Terminal', 'FccFeedUrl'
+  $names = 'Region', 'Terminal', 'FccFeedUrl', 'Uat'
   for ($i = 0; $i -lt $args.Count; $i += 2) {
     $name = "$($args[$i])".TrimStart('-').TrimEnd(':')
     if ($name -notin $names) { throw "Unknown parameter '$($args[$i])'. Use: -$($names -join ', -')" }
+    if ($name -eq 'Uat') { $Uat = $true; $i--; continue } # a flag: no value follows it
     Set-Variable -Name $name -Value "$($args[$i + 1])"
   }
 
   Write-Host ""
-  Write-Host "=== WKG Kiosk v2 step 1 - FreedomPay FCC ($Region $Terminal) on $env:COMPUTERNAME ==="
+  Write-Host "=== WKG Kiosk v2 step 1 - FreedomPay FCC ($Region $Terminal, $(if ($Uat) { 'UAT' } else { 'live' })) on $env:COMPUTERNAME ==="
   Write-Host ""
 
   Step 'Validating parameters'
@@ -196,6 +204,18 @@ try {
   Step "Downloading the $Region $Terminal config"
   $configDir = Join-Path $work 'config'
   foreach ($f in $configFiles) { $null = Get-FccFile "$feedDir/config/$f" $configDir }
+  if ($Uat) {
+    Step 'Pointing the config at FreedomPay UAT'
+    $latin1 = [Text.Encoding]::GetEncoding(28591) # one byte per character: the rest of the file stays byte for byte
+    foreach ($f in $configFiles) {
+      $path = Join-Path $configDir $f
+      $text = $latin1.GetString([IO.File]::ReadAllBytes($path))
+      $found = [regex]::Matches($text, [regex]::Escape($livePay)).Count
+      if ($found -ne 2) { throw "$f has $found live payment URLs, expected 2 - not applied" }
+      [IO.File]::WriteAllBytes($path, $latin1.GetBytes($text.Replace($livePay, $uatPay)))
+    }
+    Ok "Four payment URLs set to $uatPay"
+  }
 
   Step 'Checking which PAL package the terminal last took'
   # /reg:64 is the key Registry Editor shows, whatever the bitness of this shell
@@ -242,10 +262,12 @@ try {
     Ok 'Already in place'
     $summary['Config'] = "$Region $Terminal ($feedDir/config), already in place"
   }
+  $summary['Payments'] = if ($Uat) { "UAT ($uatPay) - test cards only" } else { "live ($livePay)" }
 
   if (-not $todo) {
     $summary['PAL'] = "$applied, already taken (not run again; to force it, delete PalPackage in HKEY_LOCAL_MACHINE\SOFTWARE\WeKnow\Kiosk)"
-    if ($changed) { Restart-Fcc } else { $summary['Services'] = 'not restarted - PAL package and config unchanged' }
+    # even if the config was in place: an earlier run may have copied it, then failed before the restart
+    Restart-Fcc
     $summary['Log'] = 'not checked - PAL package not run again'
   }
 
@@ -309,7 +331,7 @@ try {
 }
 $exitCode
 }
-$params['1-FreedomPay'] = 'Region', 'Terminal', 'FccFeedUrl'
+$params['1-FreedomPay'] = 'Region', 'Terminal', 'FccFeedUrl', 'Uat'
 
 $steps['2-Kiosk-App'] = {
 <#
@@ -338,6 +360,7 @@ $RequireVersion = $null # e.g. '1.1.1' to refuse anything else; $null accepts wh
 # identity file as apiBaseUrl and fleetSocketUrl; step 2 sets them there too if the installer doesn't
 $ApiUrl = 'https://api.weknow.technology/api'
 $FleetUrl = 'wss://api.weknow.technology'
+$Uat = $false # $true: a test kiosk, the live endpoints above become dev.*. Its Kiosk ID and API key must be from dev too
 # From the N-central repository, pass any of these as command-line
 # parameters instead: -KioskId <id> -ApiKey <key>
 
@@ -450,16 +473,19 @@ public static class WkgLsa {
 }
 
 try {
-  $names = 'TargetUser', 'InstallerDir', 'KioskId', 'ApiKey', 'KioskFeedUrl', 'RequireVersion', 'ApiUrl', 'FleetUrl'
+  $names = 'TargetUser', 'InstallerDir', 'KioskId', 'ApiKey', 'KioskFeedUrl', 'RequireVersion', 'ApiUrl', 'FleetUrl', 'Uat'
   for ($i = 0; $i -lt $args.Count; $i += 2) {
     $name = "$($args[$i])".TrimStart('-').TrimEnd(':')
     if ($name -notin $names) { throw "Unknown parameter '$($args[$i])'. Use: -$($names -join ', -')" }
+    if ($name -eq 'Uat') { $Uat = $true; $i--; continue } # a flag: no value follows it
     Set-Variable -Name $name -Value "$($args[$i + 1])"
   }
 
   Write-Host ""
-  Write-Host "=== WKG Kiosk v2 step 2 - Kiosk App on $WorkstationId ==="
+  Write-Host "=== WKG Kiosk v2 step 2 - Kiosk App$(if ($Uat) { ' (UAT)' }) on $WorkstationId ==="
   Write-Host ""
+
+  if ($Uat) { $ApiUrl, $FleetUrl = $ApiUrl, $FleetUrl -replace '//api\.weknow\.technology', '//dev.weknow.technology' }
 
   Step 'Validating parameters'
   $checks = @{
@@ -676,6 +702,7 @@ try {
     if (-not $kato) { throw "Kato closed within 30s of starting - check its config and $json" }
     $summary['Launch'] = if ($wasRunning) { "Kato already running as $TargetUser (locked down), left running" } else { "Kato ran for 30s as $TargetUser, then was closed" }
     Ok 'Kato kept running'
+    if ($wasRunning -and $wrong) { Warn 'Kato is still running with its old endpoints - restart the machine' }
   }
 
   Write-Host ""
@@ -696,7 +723,7 @@ try {
 }
 $exitCode
 }
-$params['2-Kiosk-App'] = 'TargetUser', 'InstallerDir', 'KioskId', 'ApiKey', 'KioskFeedUrl', 'RequireVersion', 'ApiUrl', 'FleetUrl'
+$params['2-Kiosk-App'] = 'TargetUser', 'InstallerDir', 'KioskId', 'ApiKey', 'KioskFeedUrl', 'RequireVersion', 'ApiUrl', 'FleetUrl', 'Uat'
 
 $steps['3-Telemetry'] = {
 <#
@@ -1485,10 +1512,11 @@ $result = & {
     try { Add-Content -LiteralPath $LogFile -Value "$Object" -Encoding UTF8 -ErrorAction Stop } catch {}
   }
   function Out-Host { process { Write-Host "$_" } } # step 1's PAL package output
-  $names = 'Region', 'Terminal', 'KioskId', 'ApiKey', 'TargetUser', 'InstallerDir', 'KioskFeedUrl', 'FccFeedUrl', 'ApiUrl', 'FleetUrl', 'TelemetryUrl', 'AlloyInstallerUrl', 'LogFile'
+  $names = 'Region', 'Terminal', 'KioskId', 'ApiKey', 'TargetUser', 'InstallerDir', 'KioskFeedUrl', 'FccFeedUrl', 'ApiUrl', 'FleetUrl', 'TelemetryUrl', 'AlloyInstallerUrl', 'LogFile', 'Uat'
   for ($i = 0; $i -lt $args.Count; $i += 2) {
     $name = "$($args[$i])".TrimStart('-').TrimEnd(':')
     if ($name -notin $names) { Write-Host "Unknown parameter '$($args[$i])'. Use: -$($names -join ', -')" -ForegroundColor Red; return 1 }
+    if ($name -eq 'Uat') { Set-Variable -Name Uat -Value $true -Scope 1; $i--; continue } # a flag: no value follows it
     Set-Variable -Name $name -Value "$($args[$i + 1])" -Scope 1
   }
   $unset = @($names[0..3] | Where-Object { (Get-Variable $_ -ValueOnly) -like '{*' })
@@ -1497,7 +1525,11 @@ $result = & {
   Write-Host "=== setup_kiosk on $env:COMPUTERNAME at $((Get-Date).ToString('yyyy-MM-dd HH:mm:ss')) - output also saved to $LogFile ==="
 
   foreach ($step in $steps.Keys) {
-    $stepArgs = @(foreach ($n in $params[$step]) { if ($n -in $names) { "-$n"; Get-Variable $n -ValueOnly } })
+    $stepArgs = @(foreach ($n in $params[$step]) {
+      if ($n -notin $names -or ($n -eq 'Uat' -and -not $Uat)) { continue }
+      "-$n"
+      if ($n -ne 'Uat') { Get-Variable $n -ValueOnly } # -Uat is a flag: no value
+    })
     $code = @(& $steps[$step] @stepArgs)[-1] # the step's own output is all on screen; its last value is 0 or 1
     if ($code -ne 0) {
       Write-Host ("=== STOPPED at {0} after {1:n1}s - fix it, then run that step on its own or this script again ===" -f $step, ((Get-Date)-$start).TotalSeconds) -ForegroundColor Red
