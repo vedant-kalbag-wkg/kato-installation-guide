@@ -10,8 +10,8 @@
        Successfully pushed and PalWriteSucceeded
   AU and US have a second package (AU: the supplement, US: the updated profile.dat), run the same
   way once the log shows the first was taken.
-  A rerun skips 2a, the packages (and their downloads) and 3's log check that the last run got to,
-  and restarts the services only if the config changed.
+  A rerun skips 2a, the packages (and their downloads) and 3's log check that the last run got to.
+  It always restarts the services, which stops card payments for a moment.
   With $Uat (or -Uat) the four payment URLs in the config go to FreedomPay's UAT instead of live.
   Rerun with or without it to switch: the config is replaced and the services restarted.
   Run as SYSTEM, with the PDQ plugged in. Next: 2-Kiosk-App.txt
@@ -230,8 +230,8 @@ try {
 
   if (-not $todo) {
     $summary['PAL'] = "$applied, already taken (not run again; to force it, delete PalPackage in HKEY_LOCAL_MACHINE\SOFTWARE\WeKnow\Kiosk)"
-    # UAT: restart anyway, so FCC cannot still be running on live settings loaded earlier
-    if ($changed -or $Uat) { Restart-Fcc } else { $summary['Services'] = 'not restarted - PAL package and config unchanged' }
+    # even if the config was in place: an earlier run may have copied it, then failed before the restart
+    Restart-Fcc
     $summary['Log'] = 'not checked - PAL package not run again'
   }
 

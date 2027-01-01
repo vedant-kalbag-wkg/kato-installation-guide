@@ -36,6 +36,7 @@ function global:Get-Service { # the names the guide uses
 function global:Restart-Service {
   [CmdletBinding()] param($Name, [switch]$Force)
   $W.Calls += "Restart $Name"
+  if ($W.RestartFails) { throw "Cannot restart $Name" }
   if ($Name -eq 'FCCClientSvc') { # FCC appends to its day's log; the terminal takes the PAL package only with the PDQ attached
     New-Item -ItemType Directory -Force $FccLog | Out-Null
     Add-Content (Join-Path $FccLog 'fcc.log') $(if ($W.Pdq -and $W.PalRun -and -not $W.PushAtBat) { "Lane Open`nSuccessfully pushed`nPalWriteSucceeded$(if ($W.PalRun -contains 'emv-onlinePIN-au-cs.ram.palpkg') { "`n[PalProfileEngine] Successfully pushed package emv_au_currencyselect`n[PAL Manager] Profile push completed successfully" })" } else { 'Service started' })
@@ -269,10 +270,10 @@ Write-Host 'Step 1 again, same region: the terminal already took this package'
 Reset @{ Fcc = $true }
 Run 1 @('-Region', 'UK', '-Terminal', 'TS') | Out-Null
 $r = Run 1 @('-Region', 'UK', '-Terminal', 'TS')
-Check 'exit 0, no registry delete, no PAL package, no restart, no log check' ($r.Code -eq 0 -and -not ($W.Calls -match 'reg delete|^cmd updateNewPal|^Restart') -and
+Check 'exit 0, no registry delete, no PAL package, services restarted, no log check' ($r.Code -eq 0 -and -not ($W.Calls -match 'reg delete|^cmd updateNewPal') -and @($W.Calls -match '^Restart').Count -eq 2 -and
   -not ($W.Calls -match "^GET .*$($Pkg.UK)") -and $r.Out -notmatch 'Downloading the UK PAL package' -and
   $r.Out -match "PAL +$($Pkg.UK), already taken" -and $r.Out -match 'Config +UK .*already in place' -and
-  $r.Out -match 'Services +not restarted - PAL package and config unchanged' -and $r.Out -match 'Log +not checked - PAL package not run again')
+  $r.Out -match 'Services +FreewayServerService, FreewayClientService Running' -and $r.Out -match 'Log +not checked - PAL package not run again')
 
 Write-Host 'Step 1 again, region changed from UK to ES'
 Reset @{ Fcc = $true }
@@ -285,7 +286,7 @@ Write-Host 'Step 1 again after the log never showed the push (as on WKG-POS-9001
 Reset @{ Fcc = $true; Pdq = $false }
 Run 1 @('-Region', 'UK', '-Terminal', 'TS') | Out-Null
 $r = Run 1 @('-Region', 'UK', '-Terminal', 'TS')
-Check 'recorded anyway, so the rerun skips the package, restart and log wait' ($r.Code -eq 0 -and -not ($W.Calls -match '^cmd updateNewPal|^Restart') -and
+Check 'recorded anyway, so the rerun skips the package and log wait' ($r.Code -eq 0 -and -not ($W.Calls -match '^cmd updateNewPal') -and
   $r.Out -match 'Log +not checked')
 
 Write-Host 'Step 1, PAL package fails: nothing recorded'
@@ -329,7 +330,7 @@ Check 'supplement run from a folder holding only it' ((@($W.PalRun) -join ',') -
 Check 'supplement recorded; summary has both packages and both log checks' ($W.PalApplied -eq $Au.Supp -and $r.Out -match "PAL +$($Au.Pal), then $($Au.Supp)" -and
   $r.Out -match 'Log +Lane Open, Successfully pushed, PalWriteSucceeded; Successfully pushed package emv_au_currencyselect, Profile push completed successfully')
 $r = Run 1 @('-Region', 'AU', '-Terminal', 'NonTS')
-Check 'rerun: nothing run again' ($r.Code -eq 0 -and -not ($W.Calls -match 'reg delete|^cmd updateNewPal|^Restart') -and $r.Out -match "PAL +$($Au.Supp), already taken")
+Check 'rerun: no package run again' ($r.Code -eq 0 -and -not ($W.Calls -match 'reg delete|^cmd updateNewPal') -and $r.Out -match "PAL +$($Au.Supp), already taken")
 
 Write-Host 'Step 1, AU: the log never shows the RAM PAL package, so the supplement waits'
 Reset @{ Fcc = $true; Pdq = $false }
@@ -576,6 +577,15 @@ Check '-Uat again: config in place, services restarted all the same' ($r.Code -e
 $r = Run 1 @('-Region', 'US', '-Terminal', 'NonTS')
 Check 'without it: live again, services restarted' ($r.Code -eq 0 -and (Test-FccConfig $LiveConfig) -and @($W.Calls -match '^Restart').Count -eq 2)
 
+Write-Host 'Step 1, back to live: the config is copied but the services do not restart, then a rerun'
+Run 1 @('-Region', 'US', '-Terminal', 'NonTS', '-Uat') | Out-Null
+$W.RestartFails = $true
+$r = Run 1 @('-Region', 'US', '-Terminal', 'NonTS')
+Check 'exit 1, live config already copied' ($r.Code -eq 1 -and $r.Out -match 'Cannot restart' -and (Test-FccConfig $LiveConfig))
+$W.RestartFails = $false
+$r = Run 1 @('-Region', 'US', '-Terminal', 'NonTS')
+Check 'rerun: config in place, services restarted so they load it' ($r.Code -eq 0 -and $r.Out -match 'already in place' -and @($W.Calls -match '^Restart').Count -eq 2)
+
 Write-Host 'Step 1, -Uat with a config whose payment URLs are not the known ones'
 Reset @{ Fcc = $true; Config = [Text.Encoding]::UTF8.GetBytes('<add key="freewayUrl" value="https://other.example/" />') }
 $r = Run 1 @('-Region', 'US', '-Terminal', 'NonTS', '-Uat')
@@ -695,7 +705,7 @@ Write-Host 'setup_kiosk again on the finished kiosk (Kato running)'
 $W.Kato = $true; $W.TaskArgs = $null
 $r = Run setup_kiosk (@('-Region', 'UK', '-Terminal', 'TS') + $Ids)
 Check 'adds this run to the log after the first' ([regex]::Matches((Get-Content -Raw -LiteralPath 'C:\installation.log'), '=== setup_kiosk on ').Count -eq 2)
-Check 'exit 0, every step skips its work, no restart' ($r.Code -eq 0 -and $r.Out -match 'ALL 3 STEPS PASSED' -and -not ($W.Calls -match '^(cmd updateNewPal|Restart|Cim Set|shutdown)') -and
+Check 'exit 0, every step skips its work, machine not restarted' ($r.Code -eq 0 -and $r.Out -match 'ALL 3 STEPS PASSED' -and -not ($W.Calls -match '^(cmd updateNewPal|Cim Set|shutdown)') -and
   -not ($W.Calls -match '\.exe$') -and -not $W.TaskArgs -and $r.Out -match 'Restart +not needed')
 
 Write-Host 'setup_kiosk, a setting changed once at the top reaches every step'

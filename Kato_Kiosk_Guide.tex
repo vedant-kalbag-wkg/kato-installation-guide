@@ -629,8 +629,8 @@ minutes for \emph{Lane Open},
 \emph{Successfully pushed} and \emph{PalWriteSucceeded} in the FCC log.
 AU and US then run a second package the same way
 (\S\ref{sec:palsecond}). &
-The FCC install, if FCC is there. Each PAL package and its service
-restart, if an earlier run already ran it.\\
+The FCC install, if FCC is there. Each PAL package, if an earlier run
+already ran it. The FCC services always restart.\\
 \rowcolor{weknowgreyL}
 2 Kiosk App &
 Downloads the latest Kato installer into
@@ -682,8 +682,9 @@ The run ends with \texttt{=== STOPPED at <step> ===}, under that step's
 \texttt{FAILED} message and a \texttt{Failed at} line naming what it was
 doing. Fix the cause (\S\ref{sec:scripttrouble}), then copy the script
 from Notepad, paste it again and press \textbf{Enter twice}. Rerunning is
-safe and quick: steps already done are skipped, so a
-rerun on a finished kiosk changes nothing.
+safe and quick: steps already done are skipped. Step~1 always restarts the
+FCC services, which stops card payments for a moment, so do not rerun it
+while a customer is paying.
 \end{wkinfo}
 
 \begin{wkinfo}[The telemetry link]
